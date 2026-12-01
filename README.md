@@ -29,6 +29,7 @@ For a cloud container host, configure a durable disk mounted at `/data`, route H
 
 - Platform administrators can create stations and manage user accounts, but cannot view or change station sales, stock, deliveries, shifts, expenses, reports, audit trails, or database backups. Station teams manage their own operations; station roles are limited to their assigned station.
 - Station managers can upload or remove their station's PNG, JPG, or WebP logo (up to 400 KB). It is stored with that station's settings and shown in its signed-in workspace.
+- The workspace includes a light/dark theme toggle and remembers the selected theme in the browser.
 - Six server-enforced roles: System Administrator, Station Manager, Supervisor, Cashier, Fuel Attendant, and Accountant.
 - First administrator setup, sign-in/sign-out, scrypt password hashes, expiring sessions, and HttpOnly SameSite cookies.
 - Fuel products, purchase orders with manager approval, supplier deliveries linked to those orders, physical tank dips, reviewed stock adjustments, and a stock movement ledger.
@@ -53,4 +54,3 @@ The repository includes `railway.json` and a Dockerfile-based deployment configu
 The app automatically sets `HOST=0.0.0.0` and `DB_PATH=/data/mututsva.sqlite` in the Dockerfile. Do not add an administrator password to Railway variables or source control. Back up important records regularly using the in-app administrator backup.
 
 Railway's Free plan has a small monthly usage allowance and sleeps when idle. The first visit after idle can be delayed, and the service can stop after exhausting that allowance. Confirm the current plan limits in Railway before relying on this deployment for live station operations.
-
