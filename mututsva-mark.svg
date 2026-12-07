@@ -2,9 +2,9 @@
   <title id="title">Mututsva service station</title>
   <defs>
     <linearGradient id="backdrop" x1="12" y1="8" x2="112" y2="122" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#0c8377"/>
-      <stop offset=".52" stop-color="#125b69"/>
-      <stop offset="1" stop-color="#102d48"/>
+      <stop stop-color="#465b6d"/>
+      <stop offset=".52" stop-color="#2b4051"/>
+      <stop offset="1" stop-color="#1b2a37"/>
     </linearGradient>
     <linearGradient id="cabinet" x1="31" y1="21" x2="84" y2="103" gradientUnits="userSpaceOnUse">
       <stop stop-color="#fff"/>
@@ -23,7 +23,7 @@
   </defs>
   <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#backdrop)"/>
   <rect x="4.75" y="4.75" width="118.5" height="118.5" rx="29.25" fill="none" stroke="#ffffff" stroke-opacity=".14" stroke-width="1.5"/>
-  <path d="M12 91c19-14 39-18 60-12 15 4 27 3 43-7v31H12V91Z" fill="#55b5a0" fill-opacity=".16"/>
+  <path d="M12 91c19-14 39-18 60-12 15 4 27 3 43-7v31H12V91Z" fill="#d2b789" fill-opacity=".12"/>
   <g filter="url(#lift)">
     <path d="M37 20h36a9 9 0 0 1 9 9v63a8 8 0 0 1-8 8H37a8 8 0 0 1-8-8V28a8 8 0 0 1 8-8Z" fill="url(#cabinet)"/>
     <path d="M37 20h36a9 9 0 0 1 9 9v4H29v-5a8 8 0 0 1 8-8Z" fill="#fff"/>
