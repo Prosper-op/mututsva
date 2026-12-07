@@ -14,6 +14,10 @@ Open http://127.0.0.1:3000. On first launch, create the system administrator usi
 
 The local database is `data/mututsva.sqlite`. Set `DB_PATH` to choose a different database file. The frontend and API are served from the same origin, so login cookies and station selection use one host.
 
+## Cookie and browser storage choices
+
+The first-visit notice lets users choose **Essential only** or **Accept all**. A first-party, `SameSite=Lax` cookie remembers that choice for one year and is marked `Secure` on HTTPS. Accepting optional preferences allows the selected color theme to be saved in browser local storage; choosing Essential only removes that saved preference. Users can reopen Cookie preferences from the sign-in screen or app header. Sign-in remains unchanged, and the app does not use analytics or advertising cookies.
+
 ## Deploy with Supabase and Vercel
 
 The Vercel deployment uses Supabase Auth for sign-in and Postgres for station records. The SQLite server remains available for local use; Vercel uses the serverless API in `api/`.

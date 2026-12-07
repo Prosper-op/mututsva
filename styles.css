@@ -758,3 +758,47 @@ td{font-size:12px;line-height:1.45}
   :root[data-theme="dark"] .auth-screen{background:#1b252c}
   :root[data-theme="dark"] .auth-card{background:#1b252c}
 }
+.cookie-notice{
+  position:fixed;
+  z-index:40;
+  right:24px;
+  bottom:24px;
+  display:flex;
+  align-items:center;
+  gap:26px;
+  width:min(680px,calc(100% - 48px));
+  padding:20px 22px;
+  border:1px solid #dfe3e5;
+  border-radius:7px;
+  background:#fff;
+  color:#202a33;
+  box-shadow:0 12px 40px rgba(24,36,47,.18);
+}
+.cookie-notice[hidden]{display:none}
+.cookie-copy{min-width:0}
+.cookie-copy strong{font-size:14px;font-weight:600}
+.cookie-copy p{margin:5px 0 0;color:#66727d;font-size:12px;line-height:1.55}
+.cookie-actions{display:flex;flex:none;gap:8px}
+.cookie-actions .button{min-height:38px;padding:8px 11px;font-size:12px}
+.auth-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cookie-manage{padding:4px 0;border:0;background:transparent;color:#526b7a;font:500 11px 'IBM Plex Sans',Arial,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.cookie-manage:hover{color:#8b6739}
+:root[data-theme="dark"] .cookie-manage{color:#b4c3cb}
+:root[data-theme="dark"] .cookie-manage:hover{color:#d2b789}
+:root[data-theme="dark"] .cookie-notice{background:#1b252c;border-color:#3a454c;color:#e5e8e9}
+:root[data-theme="dark"] .cookie-copy p{color:#b4bec3}
+:root[data-theme="dark"] .cookie-actions .button.secondary{background:#26343d;border-color:#48565e;color:#e5e8e9}
+@media(max-width:620px){
+  .cookie-notice{
+    right:12px;
+    bottom:calc(12px + env(safe-area-inset-bottom));
+    width:calc(100% - 24px);
+    align-items:stretch;
+    flex-direction:column;
+    gap:14px;
+    padding:17px;
+    box-shadow:0 6px 26px rgba(24,36,47,.2);
+  }
+  .cookie-actions{display:grid;grid-template-columns:1fr 1fr}
+  .cookie-actions .button{justify-content:center;min-height:42px}
+}

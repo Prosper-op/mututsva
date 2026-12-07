@@ -118,7 +118,17 @@ $('#navigation').addEventListener('click',()=>{});$('#today').textContent=new Da
 
 document.addEventListener('click',async e=>{const action=e.target.closest('[data-action]');if(action){const {action:act,id}=action.dataset;if(act==='edit-station')editStation();else if(act==='edit-fuel')editFuel(id);else if(act==='add-supplier')addSupplier();else if(act==='new-user')createUser();else if(act==='toggle-user')toggleUser(id,action.dataset.active);return}if(e.target.closest('#user-menu')){try{await api('/api/logout',{method:'POST',body:'{}'});setAuthSession(null);state=null;currentUser=null;currentView='dashboard';showAuth(false)}catch(error){notify(`Could not sign out: ${error.message}`)}}});
 boot();
-document.querySelector('#theme-toggle')?.addEventListener('click',()=>{const current=document.documentElement.dataset.theme==='dark'?'dark':'light',next=current==='dark'?'light':'dark';document.documentElement.dataset.theme=next;const color=document.querySelector('meta[name="theme-color"]');if(color)color.content=next==='dark'?'#111a1e':'#f4f7f6';try{localStorage.setItem('theme',next)}catch{}});
+function getCookieConsent(){const value=document.cookie.split('; ').find(item=>item.startsWith('mututsva_consent='))?.split('=')[1];return value==='all'||value==='essential'?value:null}
+function setCookieConsent(value){document.cookie=`mututsva_consent=${value}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol==='https:'?'; Secure':''}`}
+function closeCookieNotice(){const notice=$('#cookie-notice');if(notice)notice.hidden=true}
+const cookieNotice=$('#cookie-notice');
+if(cookieNotice&&!getCookieConsent())cookieNotice.hidden=false;
+function openCookiePreferences(){if(cookieNotice)cookieNotice.hidden=false}
+$('#cookie-open')?.addEventListener('click',openCookiePreferences);
+$('#cookie-open-auth')?.addEventListener('click',openCookiePreferences);
+$('#cookie-essential')?.addEventListener('click',()=>{setCookieConsent('essential');try{localStorage.removeItem('theme')}catch{}closeCookieNotice()});
+$('#cookie-accept')?.addEventListener('click',()=>{setCookieConsent('all');closeCookieNotice()});
+document.querySelector('#theme-toggle')?.addEventListener('click',()=>{const current=document.documentElement.dataset.theme==='dark'?'dark':'light',next=current==='dark'?'light':'dark';document.documentElement.dataset.theme=next;const color=document.querySelector('meta[name="theme-color"]');if(color)color.content=next==='dark'?'#111a1e':'#f4f7f6';try{if(getCookieConsent()==='all')localStorage.setItem('theme',next);else localStorage.removeItem('theme')}catch{}});
 
 // Multi-station administration: station context is sent on every authenticated API request.
 async function api(path,options={},retried=false){
