@@ -14,6 +14,36 @@ Open http://127.0.0.1:3000. On first launch, create the system administrator usi
 
 The local database is `data/mututsva.sqlite`. Set `DB_PATH` to choose a different database file. The frontend and API are served from the same origin, so login cookies and station selection use one host.
 
+## Deploy with Supabase and Vercel
+
+The Vercel deployment uses Supabase Auth for sign-in and Postgres for station records. The SQLite server remains available for local use; Vercel uses the serverless API in `api/`.
+
+1. Create a Supabase project and run [`supabase/schema.sql`](./supabase/schema.sql) in the Supabase SQL Editor.
+2. Import this GitHub repository into Vercel and add these environment variables for Preview and Production:
+   - `SUPABASE_URL`
+   - `SUPABASE_ANON_KEY` (or `SUPABASE_PUBLISHABLE_KEY`)
+   - `SUPABASE_SERVICE_ROLE_KEY`
+3. Deploy the project. Open the Vercel URL and create the first System Administrator. Initial setup also creates the first station.
+4. Configure Supabase Auth email/redirect settings for the Vercel domain before inviting or onboarding staff.
+
+Keep the service-role key private and server-side; never add it to frontend code or commit it. The API denies direct browser access to database tables and enforces station assignment and role permissions on every request.
+
+### Import existing SQLite data
+
+Use the local SQLite database before you replace or retire it. The importer is read-only against SQLite and performs a dry run by default. It requires the Supabase schema and initial administrator to be set up first. To obtain environment values privately, use Vercel CLI to pull them to an ignored local file, then run:
+
+```sh
+npx vercel env pull .env.local
+set -a
+. ./.env.local
+set +a
+npm run migrate:supabase
+```
+
+Review the dry-run counts. The importer refuses to overwrite a station that already contains operational records. For the actual one-time import, run `CONFIRM_SUPABASE_IMPORT=YES npm run migrate:supabase` after loading the same environment variables. If Supabase already has multiple stations, set `MIGRATION_TARGET_STATION_ID` to the intended empty station.
+
+Legacy SQLite password hashes cannot be reused by Supabase Auth. Imported staff accounts are therefore created inactive with unknown random passwords. A platform administrator must reset each password and activate the account in Platform access before staff can sign in. The legacy administrator is not imported; use the new Supabase administrator account. Keep the SQLite database and a separate backup until the imported records and access have been reviewed.
+
 ## Run in a container
 
 Build and run with a persistent volume mounted at `/data`:
@@ -27,11 +57,11 @@ For a cloud container host, configure a durable disk mounted at `/data`, route H
 
 ## Included workflows
 
-- Platform administrators can create stations and manage user accounts, but cannot view or change station sales, stock, deliveries, shifts, expenses, reports, audit trails, or database backups. Station teams manage their own operations; station roles are limited to their assigned station.
+- Platform administrators can create stations, change account roles and station assignments, reset passwords, and deactivate accounts, but cannot view or change station sales, stock, deliveries, shifts, expenses, reports, audit trails, or database backups. Access changes revoke existing sessions; at least one active platform administrator must remain. Station teams manage their own operations; station roles are limited to their assigned station.
 - Station managers can upload or remove their station's PNG, JPG, or WebP logo (up to 400 KB). It is stored with that station's settings and shown in its signed-in workspace.
 - The workspace includes a light/dark theme toggle and remembers the selected theme in the browser.
 - Six server-enforced roles: System Administrator, Station Manager, Supervisor, Cashier, Fuel Attendant, and Accountant.
-- First administrator setup, sign-in/sign-out, scrypt password hashes, expiring sessions, and HttpOnly SameSite cookies.
+- First administrator setup, sign-in/sign-out, administrator password resets, scrypt password hashes and HttpOnly SameSite cookies in local mode; Supabase-managed sessions in Vercel mode.
 - Fuel products, purchase orders with manager approval, supplier deliveries linked to those orders, physical tank dips, reviewed stock adjustments, and a stock movement ledger.
 - POS sales tied to an open pump shift, with saved selling prices and payment methods. Sales, pump meter readings, and collections remain separate records.
 - Shift close and manager reconciliation, with variance notes. Sale reversals require manager approval; stock returns only if the reviewer confirms fuel was not dispensed.
@@ -40,8 +70,8 @@ For a cloud container host, configure a durable disk mounted at `/data`, route H
 
 ## Operational limits
 
-This is an early release, not a production-certified system. Each station currently models one storage tank per fuel product; it has no employee registry separate from user accounts, configurable pump/nozzle registry, automated dispenser integration, receipt printing, PDF reports, password reset/recovery, or backup restore interface. It does not provide a full double-entry accounting ledger; reconcile sales, collections, expenses, refunds, supplier balances, and profit with the station's accounting procedures. Check role access and operating calculations against real procedures before relying on the system. Production hosting needs HTTPS, restricted database access, monitoring, backup retention, and a rehearsed restore process.
-# Railway deployment (free trial)
+This is an early release, not a production-certified system. Each station currently models one storage tank per fuel product; it has no employee registry separate from user accounts, configurable pump/nozzle registry, automated dispenser integration, receipt printing, PDF reports, self-service password recovery, or backup restore interface. It does not provide a full double-entry accounting ledger; reconcile sales, collections, expenses, refunds, supplier balances, and profit with the station's accounting procedures. Check role access and operating calculations against real procedures before relying on the system. Production hosting needs HTTPS, restricted database access, monitoring, backup retention, and a rehearsed restore process.
+# Railway deployment (SQLite container)
 
 The repository includes `railway.json` and a Dockerfile-based deployment configuration.
 

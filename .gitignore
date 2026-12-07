@@ -4,3 +4,7 @@ data/*.sqlite-wal
 data/backups/*.sqlite
 node_modules/
 .env
+.env.*
+!.env.example
+.vercel
+.env*

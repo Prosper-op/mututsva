@@ -3,6 +3,14 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node server.mjs" },
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "npx vercel dev",
+    "deploy": "npx vercel --prod",
+    "migrate:supabase": "node scripts/migrate-sqlite-to-supabase.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.57.0"
+  },
   "engines": { "node": ">=22" }
 }
