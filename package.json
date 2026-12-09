@@ -7,7 +7,9 @@
     "start": "node server.mjs",
     "dev": "npx vercel dev",
     "deploy": "npx vercel --prod",
-    "migrate:supabase": "node scripts/migrate-sqlite-to-supabase.mjs"
+    "migrate:supabase": "node scripts/migrate-sqlite-to-supabase.mjs",
+    "test": "node --test",
+    "check": "node --check server.mjs && node --check app.js && node --check api/handler.js && node --test"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0"

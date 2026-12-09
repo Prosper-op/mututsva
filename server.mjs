@@ -73,7 +73,7 @@ function put(collection,record){const stationId=currentStationId(),exists=readRe
 function get(collection,id){const row=readRecord.get(currentStationId(),collection,id);return row?JSON.parse(row.data):null;}
 function list(collection){return allRecords.all(currentStationId(),collection).map(row=>JSON.parse(row.data));}
 function audit(user,event,stationId=currentStationId()){db.prepare('INSERT INTO audit(user_id,user_name,event,created_at,station_id) VALUES(?,?,?,?,?)').run(user?.id||null,user?.name||'System',event,new Date().toISOString(),stationId);}
-function getState(user){const role=user?.role;const isAttendant=role==='Fuel Attendant';const stationId=currentStationId();const station=db.prepare('SELECT * FROM stations WHERE id=?').get(stationId);const settings=get('settings','station')||{id:'station',station:station?.name||'Mututsva Station',currency:station?.currency||'USD',tolerance:station?.tolerance||150};const sales=list('sales');const state={settings,selectedStationId:stationId,stations:role==='System Administrator'?db.prepare('SELECT id,name,currency,tolerance,active,created_at FROM stations ORDER BY name').all():undefined,fuel:list('fuel'),suppliers:list('suppliers').map(s=>s.name),purchaseOrders:list('purchaseOrders'),deliveries:list('deliveries'),measurements:list('measurements'),sales,customers:list('customers'),repayments:list('repayments'),stockLedger:list('stockLedger'),saleReversals:list('saleReversals'),shifts:list('shifts').map(s=>({...s,sales:isAttendant?[]:sales.filter(x=>x.shiftId===s.id)})),expenses:list('expenses'),adjustments:list('adjustments'),audit:db.prepare('SELECT event AS text,created_at AS time,user_name AS user FROM audit WHERE station_id=? ORDER BY seq DESC LIMIT 30').all(stationId).map(a=>({...a,time:new Date(a.time).toLocaleString()})),users:role==='System Administrator'?db.prepare('SELECT u.id,u.name,u.email,u.role,u.active,u.created_at,u.station_id,st.name AS station_name FROM users u LEFT JOIN stations st ON st.id=u.station_id ORDER BY u.name').all():undefined,me:user?{id:user.id,name:user.name,email:user.email,role:user.role,stationId:user.station_id||null}:null};if(role==='Cashier'){state.purchaseOrders=[];state.deliveries=[];state.measurements=[];state.shifts=[];state.expenses=[];state.adjustments=[];state.audit=[]}else if(isAttendant){state.purchaseOrders=[];state.deliveries=[];state.measurements=[];state.sales=[];state.expenses=[];state.adjustments=[];state.audit=[]}else if(role==='Accountant'){state.measurements=[];state.shifts=[];state.adjustments=[];state.audit=[]}else if(role==='Supervisor'){state.expenses=[];state.customers=[];state.repayments=[];state.stockLedger=[]}if(role==='Cashier')state.stockLedger=[];return state;}
+function getState(user){const role=user?.role;const isAttendant=role==='Fuel Attendant';const stationId=currentStationId();const station=db.prepare('SELECT * FROM stations WHERE id=?').get(stationId);const settings=get('settings','station')||{id:'station',station:station?.name||'Mututsva Station',currency:station?.currency||'USD',tolerance:station?.tolerance||150};const sales=list('sales');const state={settings,selectedStationId:stationId,stations:role==='System Administrator'?db.prepare('SELECT id,name,currency,tolerance,active,created_at FROM stations ORDER BY name').all():undefined,fuel:list('fuel'),suppliers:list('suppliers').map(s=>s.name),purchaseOrders:list('purchaseOrders'),deliveries:list('deliveries'),measurements:list('measurements'),sales,customers:list('customers'),repayments:list('repayments'),stockLedger:list('stockLedger'),saleReversals:list('saleReversals'),shifts:list('shifts').map(s=>({...s,sales:isAttendant?[]:sales.filter(x=>x.shiftId===s.id)})),expenses:list('expenses'),adjustments:list('adjustments'),employees:list('employees'),pumps:list('pumps'),audit:db.prepare('SELECT event AS text,created_at AS time,user_name AS user FROM audit WHERE station_id=? ORDER BY seq DESC LIMIT 30').all(stationId).map(a=>({...a,time:new Date(a.time).toLocaleString()})),users:role==='System Administrator'?db.prepare('SELECT u.id,u.name,u.email,u.role,u.active,u.created_at,u.station_id,st.name AS station_name FROM users u LEFT JOIN stations st ON st.id=u.station_id ORDER BY u.name').all():undefined,me:user?{id:user.id,name:user.name,email:user.email,role:user.role,stationId:user.station_id||null}:null};if(role==='Cashier'){state.purchaseOrders=[];state.deliveries=[];state.measurements=[];state.shifts=[];state.expenses=[];state.adjustments=[];state.audit=[]}else if(isAttendant){state.purchaseOrders=[];state.deliveries=[];state.measurements=[];state.sales=[];state.expenses=[];state.adjustments=[];state.audit=[]}else if(role==='Accountant'){state.measurements=[];state.shifts=[];state.adjustments=[];state.audit=[]}else if(role==='Supervisor'){state.expenses=[];state.customers=[];state.repayments=[];state.stockLedger=[]}if(role==='Cashier')state.stockLedger=[];return state;}
 function getPlatformState(user){return {settings:{station:'Platform administration',currency:'USD'},stations:db.prepare('SELECT id,name,currency,active,created_at FROM stations ORDER BY name').all(),users:db.prepare('SELECT u.id,u.name,u.email,u.role,u.active,u.created_at,u.station_id,st.name AS station_name FROM users u LEFT JOIN stations st ON st.id=u.station_id ORDER BY u.name').all(),me:{id:user.id,name:user.name,email:user.email,role:user.role,stationId:null}};}
 function stateFor(user){return user?.role==='System Administrator'?getPlatformState(user):getState(user);}
 function seedBase(){if(get('settings','station'))return;const station=db.prepare('SELECT * FROM stations WHERE id=?').get(currentStationId());put('settings',{id:'station',station:station?.name||'Mututsva Station',currency:station?.currency||'USD',tolerance:station?.tolerance||150});[
@@ -92,7 +92,70 @@ const atomic = fn => {db.exec('BEGIN IMMEDIATE');try{const result=fn();db.exec('
 const loginFailures=new Map();
 function stockChange(fuelId,delta,{kind,reference,user}={}){const fuel=get('fuel',fuelId);if(!fuel)fail(404,'Fuel product was not found.');const before=fuel.stock,next=before+delta;if(next<0)fail(409,'Calculated stock cannot become negative.');if(next>fuel.capacity)fail(409,'The transaction would exceed tank capacity.');fuel.stock=next;put('fuel',fuel);put('stockLedger',{id:newId('ST'),fuel:fuelId,kind,reference,delta,before,after:next,recordedBy:user?.name||'System',recordedAt:new Date().toISOString()});}
 function validateStationLogo(value){const logo=String(value||'').trim();if(!logo)return null;if(logo.length>550_000)fail(413,'Logo must be no larger than 400 KB.');const match=/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(logo);if(!match)fail(400,'Upload a PNG, JPG, or WebP image.');const bytes=Buffer.from(match[2],'base64');if(bytes.length>400*1024||bytes.toString('base64')!==match[2])fail(400,'Logo must be a valid image no larger than 400 KB.');const valid=match[1]==='png'?bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):match[1]==='jpeg'?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:bytes.length>=12&&bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP';if(!valid)fail(400,'The uploaded file does not match its image type.');return logo;}
-async function action(user,body){const type=assertText(body.type,'Action type',40);if(type==='station'){assertRole(user,'user');const name=assertText(body.name,'Service station name',100),currency=assertText(body.currency||'USD','Currency',3).toUpperCase();if(!/^[A-Z]{3}$/.test(currency))fail(400,'Currency must be a three-letter code.');if(db.prepare('SELECT 1 FROM stations WHERE lower(name)=lower(?)').get(name))fail(409,'A station with this name already exists.');const station={id:newId('STN'),name,currency,tolerance:150,active:1,created_at:new Date().toISOString()};db.prepare('INSERT INTO stations(id,name,currency,tolerance,active,created_at) VALUES(?,?,?,?,?,?)').run(station.id,station.name,station.currency,station.tolerance,station.active,station.created_at);stationContext.run(station.id,()=>seedBase());audit(user,`Service station added · ${name}`,null);return getPlatformState(user);}if(type==='user'){assertRole(user,'user');const name=assertText(body.name,'Name',100),email=assertText(body.email,'Email',200).toLowerCase(),role=assertText(body.role,'Role',60),password=String(body.password||'');if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))fail(400,'Enter a valid email address.');if(!roles.includes(role))fail(400,'Choose a supported role.');if(password.length<12)fail(400,'Password must contain at least 12 characters.');const stationId=role==='System Administrator'?null:assertText(body.stationId||currentStationId(),'Service station');if(stationId&&!db.prepare('SELECT 1 FROM stations WHERE id=? AND active=1').get(stationId))fail(400,'Choose an active service station for this account.');const salt=randomBytes(16).toString('hex'),id=newId('USR'),hash=(await scrypt(password,salt,64)).toString('hex');try{db.prepare('INSERT INTO users(id,name,email,role,salt,password_hash,created_at,station_id) VALUES(?,?,?,?,?,?,?,?)').run(id,name,email,role,salt,hash,new Date().toISOString(),stationId)}catch(e){if(String(e.message).includes('UNIQUE'))fail(409,'That email address already has an account.');throw e}audit(user,`User account created · ${email} · ${role}`,null);return getPlatformState(user)}if(type==='userPassword'){assertRole(user,'user');const id=assertText(body.id,'User'),newSecret=String(body.password||'');if(newSecret.length<12||newSecret.length>128)fail(400,'Password must be between 12 and 128 characters.');const target=db.prepare('SELECT id,email FROM users WHERE id=?').get(id);if(!target)fail(404,'User not found.');const salt=randomBytes(16).toString('hex'),hash=(await scrypt(newSecret,salt,64)).toString('hex');db.prepare('UPDATE users SET salt=?,password_hash=? WHERE id=?').run(salt,hash,id);db.prepare('DELETE FROM sessions WHERE user_id=?').run(id);audit(user,`Password reset · ${target.email}`,null);return getPlatformState(user);}return atomic(()=>{
+async function action(user,body){
+  const type=assertText(body.type,'Action type',40);
+  if(type==='station'){
+    assertRole(user,'user');
+    const name=assertText(body.name,'Service station name',100);
+    const currency=assertText(body.currency||'USD','Currency',3).toUpperCase();
+    if(!/^[A-Z]{3}$/.test(currency))fail(400,'Currency must be a three-letter code.');
+    if(db.prepare('SELECT 1 FROM stations WHERE lower(name)=lower(?)').get(name))fail(409,'A station with this name already exists.');
+    const station={id:newId('STN'),name,currency,tolerance:150,active:1,created_at:new Date().toISOString()};
+    db.prepare('INSERT INTO stations(id,name,currency,tolerance,active,created_at) VALUES(?,?,?,?,?,?)').run(station.id,station.name,station.currency,station.tolerance,station.active,station.created_at);
+    stationContext.run(station.id,()=>seedBase());
+    audit(user,`Service station added · ${name}`,null);
+    return getPlatformState(user);
+  }
+  if(type==='user'){
+    assertRole(user,'user');
+    const name=assertText(body.name,'Name',100);
+    const email=assertText(body.email,'Email',200).toLowerCase();
+    const role=assertText(body.role,'Role',60);
+    const password=String(body.password||'');
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))fail(400,'Enter a valid email address.');
+    if(!roles.includes(role))fail(400,'Choose a supported role.');
+    if(password.length<12||password.length>128)fail(400,'Password must be between 12 and 128 characters.');
+    const stationId=role==='System Administrator'?null:assertText(body.stationId||currentStationId(),'Service station');
+    if(stationId&&!db.prepare('SELECT 1 FROM stations WHERE id=? AND active=1').get(stationId))fail(400,'Choose an active service station for this account.');
+    const salt=randomBytes(16).toString('hex');
+    const id=newId('USR');
+    const hash=(await scrypt(password,salt,64)).toString('hex');
+    try{db.prepare('INSERT INTO users(id,name,email,role,salt,password_hash,created_at,station_id) VALUES(?,?,?,?,?,?,?,?)').run(id,name,email,role,salt,hash,new Date().toISOString(),stationId)}
+    catch(e){if(String(e.message).includes('UNIQUE'))fail(409,'That email address already has an account.');throw e}
+    audit(user,`User account created · ${email} · ${role}`,null);
+    return getPlatformState(user);
+  }
+  if(type==='userPassword'){
+    assertRole(user,'user');
+    const id=assertText(body.id,'User');
+    const newSecret=String(body.password||'');
+    if(newSecret.length<12||newSecret.length>128)fail(400,'Password must be between 12 and 128 characters.');
+    const target=db.prepare('SELECT id,email FROM users WHERE id=?').get(id);
+    if(!target)fail(404,'User not found.');
+    const salt=randomBytes(16).toString('hex');
+    const hash=(await scrypt(newSecret,salt,64)).toString('hex');
+    db.prepare('UPDATE users SET salt=?,password_hash=? WHERE id=?').run(salt,hash,id);
+    db.prepare('DELETE FROM sessions WHERE user_id=?').run(id);
+    audit(user,`Password reset · ${target.email}`,null);
+    return getPlatformState(user);
+  }
+  if(type==='employee'){
+    assertRole(user,'configure');
+    const employeeId=assertText(body.id||newId('EMP'),'Employee');
+    put('employees',{id:employeeId,name:assertText(body.name,'Employee name',100),email:String(body.email||'').trim().slice(0,200),phone:String(body.phone||'').trim().slice(0,40),role:assertText(body.role||'Employee','Job role',60),active:body.active!==false,updatedAt:new Date().toISOString()});
+    audit(user,`Employee record saved · ${assertText(body.name,'Employee name',100)}`);
+    return getState(user);
+  }
+  if(type==='pump'){
+    assertRole(user,'configure');
+    const pumpId=assertText(body.id||newId('PMP'),'Pump');
+    const fuel=get('fuel',assertText(body.fuel,'Fuel product'));
+    if(!fuel)fail(404,'Fuel product was not found.');
+    put('pumps',{id:pumpId,name:assertText(body.name,'Pump name',60),fuel:fuel.id,active:body.active!==false,updatedAt:new Date().toISOString()});
+    audit(user,`Pump record saved · ${assertText(body.name,'Pump name',60)}`);
+    return getState(user);
+  }
+  return atomic(()=>{
   if(type==='purchaseOrder'){
     assertRole(user,'delivery');const supplier=assertText(body.supplier,'Supplier');if(!list('suppliers').some(s=>s.name===supplier))fail(400,'Choose a configured supplier.');const f=get('fuel',assertText(body.fuel,'Fuel product'));if(!f)fail(404,'Fuel product was not found.');put('purchaseOrders',{id:newId('PO'),supplier,fuel:f.id,quantity:num(body.quantity,'Ordered quantity',{min:.1,max:f.capacity}),cost:num(body.cost,'Agreed purchase price',{min:.01,max:10000}),date:assertText(body.date,'Order date',20),reference:String(body.reference||'').slice(0,120),notes:String(body.notes||'').slice(0,500),status:'Pending approval',received:0,requestedBy:user.name,createdAt:new Date().toISOString()});audit(user,`Purchase order requested ? ${supplier} ? ${f.name}`);
   }else if(type==='purchaseOrderReview'){
@@ -136,14 +199,18 @@ async function action(user,body){const type=assertText(body.type,'Action type',4
   }else if(type==='settings'){
     assertRole(user,'configure');const s=get('settings','station');s.station=assertText(body.station,'Station name',100);s.currency=assertText(body.currency,'Currency',3).toUpperCase();if(!/^[A-Z]{3}$/.test(s.currency))fail(400,'Currency must be a three-letter code.');s.tolerance=num(body.tolerance,'Tank variance tolerance',{max:100000});put('settings',s);db.prepare('UPDATE stations SET name=?,currency=?,tolerance=? WHERE id=?').run(s.station,s.currency,s.tolerance,currentStationId());audit(user,'Station settings updated');
   }else if(type==='userStatus'){
-    assertRole(user,'user');const id=assertText(body.id,'User');if(id===user.id)fail(400,'You cannot deactivate your own account.');if(typeof body.active!=='boolean')fail(400,'Choose whether the account should be active.');const target=db.prepare('SELECT id,role,active FROM users WHERE id=?').get(id);if(!target)fail(404,'User not found.');if(target.active&&target.role==='System Administrator'&&!body.active&&db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='System Administrator' AND active=1").get().n<=1)fail(409,'At least one active platform administrator must remain.');db.prepare('UPDATE users SET active=? WHERE id=?').run(body.active?1:0,id);db.prepare('DELETE FROM sessions WHERE user_id=?').run(id);audit(user,`User account ${body.active?'activated':'deactivated'} · ${id}`,null);
+    assertRole(user,'user');const id=assertText(body.id,'User');if(id===user.id)fail(400,'You cannot deactivate your own account.');if(typeof body.active !== 'boolean')fail(400,'Choose whether the account should be active.');const target=db.prepare('SELECT id,role,active FROM users WHERE id=?').get(id);if(!target)fail(404,'User not found.');if(target.active&&target.role==='System Administrator'&&!body.active&&db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='System Administrator' AND active=1").get().n<=1)fail(409,'At least one active platform administrator must remain.');db.prepare('UPDATE users SET active=? WHERE id=?').run(body.active?1:0,id);db.prepare('DELETE FROM sessions WHERE user_id=?').run(id);audit(user,`User account ${body.active?'activated':'deactivated'} · ${id}`,null);
   }else fail(400,'Unknown action.');
   return stateFor(user);
 });}
 function fuelName(id){return get('fuel',id)?.name||id;}
 async function route(req,res){
   const url=new URL(req.url,'http://localhost');const path=url.pathname;
-  if(req.method==='GET'&&path==='/healthz'){json(res,200,{status:'ok'});return;}
+  if(req.method==='GET'&&path==='/healthz'){
+    let database='ok';
+    try{db.prepare('SELECT 1').get()}catch(error){database='error'}
+    json(res,database==='ok'?200:503,{status:database==='ok'?'ok':'degraded',database,uptimeSeconds:Math.round(process.uptime()),timestamp:new Date().toISOString()});return;
+  }
   if(path.startsWith('/api/')){
     if(req.method==='POST'&&req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)fail(403,'Cross-origin requests are not allowed.');
     if(req.method==='POST'&&req.headers['sec-fetch-site']==='cross-site')fail(403,'Cross-origin requests are not allowed.');
@@ -156,10 +223,61 @@ async function route(req,res){
       : (user?.station_id||firstStation.id);
     if(user&&user.role!=='System Administrator'&&!db.prepare('SELECT 1 FROM stations WHERE id=? AND active=1').get(stationId))fail(403,'This account does not have access to the selected service station.');
     return stationContext.run(stationId||firstStation.id,async()=>{
-    if(req.method==='GET'&&path==='/api/backup'){fail(403,'Station data backups are unavailable to platform administrators.');}
+    if(req.method==='POST'&&path==='/api/password-recovery'){fail(501,'Password recovery is managed by the platform administrator in local SQLite mode.')}
+    if(req.method==='GET'&&path==='/api/backup'){
+      if(!user||!['System Administrator','Station Manager'].includes(user.role))fail(403,'Station backup access requires an administrator or station manager.');
+      const stationId=currentStationId();
+      const snapshot={format:'mututsva-station-backup',formatVersion:1,exportedAt:new Date().toISOString(),stationId,state:getState(user)};
+      const station=db.prepare('SELECT name FROM stations WHERE id=?').get(stationId);
+      const name=(station?.name||'station').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+      json(res,200,snapshot,{
+        'Content-Disposition':`attachment; filename="mututsva-${name}-${snapshot.exportedAt.slice(0,10)}.json"`
+      });return;
+    }
+    if(req.method==='POST'&&path==='/api/restore'){
+      if(!user||!['System Administrator','Station Manager'].includes(user.role))fail(403,'Station restore access requires an administrator or station manager.');
+      if(body.format !== 'mututsva-station-backup' || body.formatVersion !== 1 || !body.state || typeof body.state !== 'object') fail(400,'Choose a valid Mututsva station backup file.');
+      const allowed=['settings','fuel','suppliers','purchaseOrders','deliveries','measurements','sales','customers','repayments','stockLedger','saleReversals','shifts','expenses','adjustments','employees','pumps','audit'];
+      const stationId=currentStationId();
+      atomic(()=>{
+        db.prepare('DELETE FROM records WHERE station_id=?').run(stationId);
+        for(const collection of allowed){
+          const values=body.state[collection];
+          if(collection==='settings'){
+            put('settings',{id:'station',...values});
+          }else if(collection==='suppliers'){
+            if(Array.isArray(values)) values.forEach(value=>{const name=String(typeof value === 'string'?value:value?.name||'').trim();if(name)put('suppliers',{id:newId('SUP'),name});});
+          }else if(Array.isArray(values)){
+            for(const record of values){
+              if(!record||typeof record !== 'object'||String(record.id||record.name||'').length===0)continue;
+              const id=String(record.id||`${collection}-${randomBytes(4).toString('hex')}`);
+              put(collection,{...record,id});
+            }
+          }else if(collection==='suppliers'&&Array.isArray(values)){
+            values.forEach(name=>put('suppliers',{id:newId('SUP'),name:String(name)}));
+          }
+        }
+        audit(user,'Station backup restored',stationId);
+      });
+      json(res,200,{state:stateFor(user)});return;
+    }
     if(req.method==='GET'&&path==='/api/setup-status'){json(res,200,{needsSetup:db.prepare('SELECT COUNT(*) AS n FROM users').get().n===0});return;}
     if(req.method==='POST'&&path==='/api/setup'){
-      if(db.prepare('SELECT COUNT(*) AS n FROM users').get().n!==0)fail(409,'Initial setup has already been completed.');const name=assertText(body.name,'Name',100),email=assertText(body.email,'Email',200).toLowerCase(),password=String(body.password||'');if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))fail(400,'Enter a valid email address.');if(password.length<12)fail(400,'Password must contain at least 12 characters.');const salt=randomBytes(16).toString('hex'),id=newId('USR'),hash=(await scrypt(password,salt,64)).toString('hex');if(db.prepare('SELECT COUNT(*) AS n FROM users').get().n!==0)fail(409,'Initial setup has already been completed.');db.prepare('INSERT INTO users(id,name,email,role,salt,password_hash,created_at) VALUES(?,?,?,?,?,?,?)').run(id,name,email,'System Administrator',salt,hash,new Date().toISOString());const admin={id,name,email,role:'System Administrator'};audit(admin,'Initial system administrator configured',null);json(res,201,{state:getPlatformState(admin)}, { 'Set-Cookie':sessionCookie(await createSession(id)) });return;
+      if(db.prepare('SELECT COUNT(*) AS n FROM users').get().n!==0)fail(409,'Initial setup has already been completed.');
+      const name=assertText(body.name,'Name',100);
+      const email=assertText(body.email,'Email',200).toLowerCase();
+      const password=String(body.password||'');
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))fail(400,'Enter a valid email address.');
+      if(password.length<12||password.length>128)fail(400,'Password must be between 12 and 128 characters.');
+      const salt=randomBytes(16).toString('hex');
+      const id=newId('USR');
+      const hash=(await scrypt(password,salt,64)).toString('hex');
+      if(db.prepare('SELECT COUNT(*) AS n FROM users').get().n!==0)fail(409,'Initial setup has already been completed.');
+      db.prepare('INSERT INTO users(id,name,email,role,salt,password_hash,created_at) VALUES(?,?,?,?,?,?,?)').run(id,name,email,'System Administrator',salt,hash,new Date().toISOString());
+      const admin={id,name,email,role:'System Administrator'};
+      audit(admin,'Initial system administrator configured',null);
+      json(res,201,{state:getPlatformState(admin)}, {'Set-Cookie':sessionCookie(await createSession(id))});
+      return;
     }
     if(req.method==='POST'&&path==='/api/login'){
       const email=String(body.email||'').toLowerCase(),key=`${req.socket.remoteAddress}:${email}`,attempt=loginFailures.get(key);if(attempt&&attempt.until>Date.now())fail(429,'Too many attempts. Wait 15 minutes before trying again.');const row=db.prepare('SELECT * FROM users WHERE email=? AND active=1').get(email);if(!row){loginFailures.set(key,{count:(attempt?.count||0)+1,until:Date.now()+15*60*1000});fail(401,'Email or password is incorrect.')}const hash=(await scrypt(String(body.password||''),row.salt,64)).toString('hex');if(!timingSafeEqual(Buffer.from(hash,'hex'),Buffer.from(row.password_hash,'hex'))){const count=(attempt?.count||0)+1;loginFailures.set(key,{count,until:Date.now()+(count>=5?15*60*1000:0)});fail(401,'Email or password is incorrect.')}loginFailures.delete(key);db.prepare('DELETE FROM sessions WHERE user_id=?').run(row.id);const state=stationContext.run(row.station_id||firstStation.id,()=>stateFor(row));json(res,200,{state}, {'Set-Cookie':sessionCookie(await createSession(row.id))});return;

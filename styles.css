@@ -780,6 +780,7 @@ td{font-size:12px;line-height:1.45}
 .cookie-copy p{margin:5px 0 0;color:#66727d;font-size:12px;line-height:1.55}
 .cookie-actions{display:flex;flex:none;gap:8px}
 .cookie-actions .button{min-height:38px;padding:8px 11px;font-size:12px}
+.top-actions #cookie-open svg{display:block;width:17px;height:17px;margin:auto}
 .auth-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .cookie-manage{padding:4px 0;border:0;background:transparent;color:#526b7a;font:500 11px 'IBM Plex Sans',Arial,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .cookie-manage:hover{color:#8b6739}
@@ -801,4 +802,13 @@ td{font-size:12px;line-height:1.45}
   }
   .cookie-actions{display:grid;grid-template-columns:1fr 1fr}
   .cookie-actions .button{justify-content:center;min-height:42px}
+}
+
+@media print{
+  .sidebar,.topbar,.filter-row,.modal-actions,#toast,#cookie-notice,#auth-screen{display:none!important}
+  .main-area{margin:0}
+  .page-content{max-width:none;padding:12px}
+  .app-shell{min-height:auto}
+  .panel,.stat-card{break-inside:avoid;box-shadow:none}
+  body{background:#fff;color:#111}
 }

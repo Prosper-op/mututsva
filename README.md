@@ -1,6 +1,6 @@
 # Mututsva Fuel Station Management System
 
-Mututsva FSMS is a multi-station operations application. One system administrator can manage accounts across stations and switch between station workspaces. Each station has separate operational records, settings, fuel stock, and reports. Staff accounts are assigned to one station.
+Mututsva is a multi-company, multi-station fuel operations application. In the Supabase deployment, each company owns separate station workspaces; company managers can administer their company's stations and users, while platform administrators manage companies. Staff can be assigned to multiple stations within one company. Operational records remain isolated by station.
 
 ## Run locally
 
@@ -12,6 +12,8 @@ npm start
 
 Open http://127.0.0.1:3000. On first launch, create the system administrator using a unique email and a password with at least 12 characters. Add service stations and named staff accounts in Platform access. Station users manage station settings and operations from their assigned station. A new station starts with zero stock; record and approve a delivery before recording sales. A matching pump shift must be open for each sale.
 
+Copy `.env.example` to `.env.local` only when overriding defaults. `npm run check` performs JavaScript syntax checks and the local server test suite.
+
 The local database is `data/mututsva.sqlite`. Set `DB_PATH` to choose a different database file. The frontend and API are served from the same origin, so login cookies and station selection use one host.
 
 ## Cookie and browser storage choices
@@ -22,7 +24,7 @@ The first-visit notice lets users choose **Essential only** or **Accept all**. A
 
 The Vercel deployment uses Supabase Auth for sign-in and Postgres for station records. The SQLite server remains available for local use; Vercel uses the serverless API in `api/`.
 
-1. Create a Supabase project and run [`supabase/schema.sql`](./supabase/schema.sql) in the Supabase SQL Editor.
+1. Create a Supabase project and run [`supabase/schema.sql`](./supabase/schema.sql) in the Supabase SQL Editor. The script creates the initial “Mututsva Group” for existing stations and assigns existing station users to their current station. Re-run it when upgrading an existing deployment before deploying the matching application code.
 2. Import this GitHub repository into Vercel and add these environment variables for Preview and Production:
    - `SUPABASE_URL`
    - `SUPABASE_ANON_KEY` (or `SUPABASE_PUBLISHABLE_KEY`)
@@ -30,7 +32,7 @@ The Vercel deployment uses Supabase Auth for sign-in and Postgres for station re
 3. Deploy the project. Open the Vercel URL and create the first System Administrator. Initial setup also creates the first station.
 4. Configure Supabase Auth email/redirect settings for the Vercel domain before inviting or onboarding staff.
 
-Keep the service-role key private and server-side; never add it to frontend code or commit it. The API denies direct browser access to database tables and enforces station assignment and role permissions on every request.
+Keep the service-role key private and server-side; never add it to frontend code or commit it. The API denies direct browser access to database tables and enforces company boundaries, station assignments, and role permissions on every request. Company Manager access spans only the manager's company; station staff are restricted to explicitly assigned stations.
 
 ### Import existing SQLite data
 
@@ -61,10 +63,10 @@ For a cloud container host, configure a durable disk mounted at `/data`, route H
 
 ## Included workflows
 
-- Platform administrators can create stations, change account roles and station assignments, reset passwords, and deactivate accounts, but cannot view or change station sales, stock, deliveries, shifts, expenses, reports, audit trails, or database backups. Access changes revoke existing sessions; at least one active platform administrator must remain. Station teams manage their own operations; station roles are limited to their assigned station.
+- Platform administrators can create companies and stations, manage accounts and station assignments across companies, reset passwords, and deactivate accounts, but cannot view or change station sales, stock, deliveries, shifts, expenses, reports, or station audit trails. Company managers can administer users and stations within their company and operate across its stations. Station staff can access only their explicitly assigned stations. Access changes revoke existing sessions; at least one active platform administrator must remain.
 - Station managers can upload or remove their station's PNG, JPG, or WebP logo (up to 400 KB). It is stored with that station's settings and shown in its signed-in workspace.
 - The workspace includes a light/dark theme toggle and remembers the selected theme in the browser.
-- Six server-enforced roles: System Administrator, Station Manager, Supervisor, Cashier, Fuel Attendant, and Accountant.
+- Seven server-enforced Supabase roles: System Administrator, Company Manager, Station Manager, Supervisor, Cashier, Fuel Attendant, and Accountant. The local SQLite mode retains the six station/platform roles and does not yet support company tenancy.
 - First administrator setup, sign-in/sign-out, administrator password resets, scrypt password hashes and HttpOnly SameSite cookies in local mode; Supabase-managed sessions in Vercel mode.
 - Fuel products, purchase orders with manager approval, supplier deliveries linked to those orders, physical tank dips, reviewed stock adjustments, and a stock movement ledger.
 - POS sales tied to an open pump shift, with saved selling prices and payment methods. Sales, pump meter readings, and collections remain separate records.
@@ -74,7 +76,7 @@ For a cloud container host, configure a durable disk mounted at `/data`, route H
 
 ## Operational limits
 
-This is an early release, not a production-certified system. Each station currently models one storage tank per fuel product; it has no employee registry separate from user accounts, configurable pump/nozzle registry, automated dispenser integration, receipt printing, PDF reports, self-service password recovery, or backup restore interface. It does not provide a full double-entry accounting ledger; reconcile sales, collections, expenses, refunds, supplier balances, and profit with the station's accounting procedures. Check role access and operating calculations against real procedures before relying on the system. Production hosting needs HTTPS, restricted database access, monitoring, backup retention, and a rehearsed restore process.
+This is an early release, not a production-certified system. Each station currently models one storage tank per fuel product. It has employee and configurable pump registries, station JSON backup/restore, browser print/PDF reports, enhanced health reporting, and automated tests, but no automated dispenser integration or physical receipt printer integration. Company records currently store a base currency and tax jurisdiction, but statutory payroll and tax calculations, a full double-entry accounting ledger, and dedicated HR, maintenance, and CRM workflows are not implemented. Do not rely on the current system for payroll or statutory tax compliance. Check role access and operating calculations against real procedures before relying on the system. Production hosting needs HTTPS, restricted database access, monitoring, backup retention, and a rehearsed restore process.
 # Railway deployment (SQLite container)
 
 The repository includes `railway.json` and a Dockerfile-based deployment configuration.
